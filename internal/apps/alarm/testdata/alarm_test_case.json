@@ -169,20 +169,6 @@
   },
   {
     "id": "13",
-    "year": "*",
-    "minute": "0",
-    "hour": "12",
-    "day_of_month": "*",
-    "month": "*",
-    "day_of_week": "*",
-    "week_num": "1",
-    "message": "Day=7 は第1週",
-    "base_minute_duration": "5",
-    "time": "2018-07-07 12:00:00",
-    "expected": "true"
-  },
-  {
-    "id": "14",
     "minute": "0",
     "hour": "7",
     "day_of_month": "12",
@@ -195,45 +181,31 @@
     "expected": "true"
   },
   {
+    "id": "14",
+    "year": "*",
+    "minute": "0",
+    "hour": "23",
+    "day_of_month": "*",
+    "month": "*",
+    "day_of_week": "2",
+    "week_num": "2",
+    "message": "前日通知: 2026-04-07(火) の翌日 04-08 は第二水曜なので鳴る",
+    "base_minute_duration": "5",
+    "time": "2026-04-07 23:00:00",
+    "expected": "true"
+  },
+  {
     "id": "15",
     "year": "*",
     "minute": "0",
-    "hour": "12",
+    "hour": "23",
     "day_of_month": "*",
     "month": "*",
-    "day_of_week": "*",
+    "day_of_week": "2",
     "week_num": "2",
-    "message": "Day=8 は第2週",
+    "message": "前日通知: 2026-04-14(火) の翌日 04-15 は第三水曜なので鳴らない",
     "base_minute_duration": "5",
-    "time": "2018-07-08 12:00:00",
-    "expected": "true"
-  },
-  {
-    "id": "16",
-    "year": "*",
-    "minute": "0",
-    "hour": "12",
-    "day_of_month": "*",
-    "month": "*",
-    "day_of_week": "*",
-    "week_num": "4",
-    "message": "Day=28 は第4週",
-    "base_minute_duration": "5",
-    "time": "2018-07-28 12:00:00",
-    "expected": "true"
-  },
-  {
-    "id": "17",
-    "year": "*",
-    "minute": "0",
-    "hour": "12",
-    "day_of_month": "*",
-    "month": "*",
-    "day_of_week": "*",
-    "week_num": "5",
-    "message": "Day=29 は第5週",
-    "base_minute_duration": "5",
-    "time": "2018-07-29 12:00:00",
-    "expected": "true"
+    "time": "2026-04-14 23:00:00",
+    "expected": "false"
   }
 ]

@@ -10,8 +10,11 @@ import (
 )
 
 func Check(alm *table.Alarm, now time.Time, baseMinuteDuration int) (bool, error) {
-	// 1〜7日が第1週、8〜14日が第2週…
-	weekNum := (now.Day()-1)/7 + 1
+	// 意図的に Day/7+1 (7日→2, 14日→3 ...) で計算している。GAS 版 (nyanbot-gas) と同じ式。
+	// 暦どおりの「第n週」ではないが、前日に判定すると「翌日が第何週か」と一致するため、
+	// 「火曜23時に、明日は第二水曜日！」のような前日通知が week_num 1つで書ける。
+	// 逆に当日通知 (「今日は第二水曜日」) は 7/14/21/28日にずれるので注意。
+	weekNum := now.Day()/7 + 1
 
 	// year は後から追加した列なので、未設定(空)の既存行は "*" として扱う
 	year := alm.Year
