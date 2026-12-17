@@ -32,6 +32,26 @@ func TestParseTableRows_Alarm_Normal(t *testing.T) {
 	}
 }
 
+func TestParseTableRows_MissingOptionalColumn_OK(t *testing.T) {
+	// year は optional なので、ヘッダに無くてもロードでき、値は空文字になる
+	rows := [][]any{
+		{"id", "minute", "hour", "day_of_month", "month", "day_of_week", "week_num", "message", "room_key"},
+		{"1", "30", "10", "*", "*", "*", "*", "おはよう", "roomA"},
+	}
+
+	v, err := parseTableRows(reflect.TypeOf([]Alarm{}), rows)
+	if err != nil {
+		t.Fatalf("予期しないエラー: %v", err)
+	}
+	got := v.Elem().Interface().([]Alarm)
+	if len(got) != 1 {
+		t.Fatalf("len=%d, want 1", len(got))
+	}
+	if got[0].Year != "" || got[0].Minute != "30" || got[0].RoomKey != "roomA" {
+		t.Errorf("不正: %+v", got[0])
+	}
+}
+
 func TestParseTableRows_Anniversary_Normal(t *testing.T) {
 	rows := [][]any{
 		{"id", "date", "period", "name", "room_key"},

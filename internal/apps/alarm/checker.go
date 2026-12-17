@@ -1,6 +1,7 @@
 package alarm
 
 import (
+	"fmt"
 	"log"
 	"strconv"
 	"time"
@@ -9,10 +10,17 @@ import (
 )
 
 func Check(alm *table.Alarm, now time.Time, baseMinuteDuration int) (bool, error) {
+	// 1〜7日が第1週、8〜14日が第2週…
 	weekNum := (now.Day()-1)/7 + 1
 
+	// year は後から追加した列なので、未設定(空)の既存行は "*" として扱う
+	year := alm.Year
+	if year == "" {
+		year = "*"
+	}
+
 	labels := []string{"year", "month", "week_num", "day_of_week", "day_of_month", "hour"}
-	figs := []string{alm.Year, alm.Month, alm.WeekNum, alm.DayOfWeek, alm.DayOfMonth, alm.Hour}
+	figs := []string{year, alm.Month, alm.WeekNum, alm.DayOfWeek, alm.DayOfMonth, alm.Hour}
 	comparison := []int{now.Year(), int(now.Month()), weekNum, int(now.Weekday()), now.Day(), now.Hour()}
 
 	for i, fig := range figs {
@@ -21,7 +29,7 @@ func Check(alm *table.Alarm, now time.Time, baseMinuteDuration int) (bool, error
 		}
 		fignum, err := strconv.Atoi(fig)
 		if err != nil {
-			return false, err
+			return false, fmt.Errorf("alarm ID:%s invalid %s %q: %w", alm.ID, labels[i], fig, err)
 		}
 		if fignum != comparison[i] {
 			log.Printf("[ID:%s] false because the %s %d doesn't match %d \n", alm.ID, labels[i], fignum, comparison[i])
@@ -32,7 +40,7 @@ func Check(alm *table.Alarm, now time.Time, baseMinuteDuration int) (bool, error
 	if alm.Minute != "*" {
 		fignum, err := strconv.Atoi(alm.Minute)
 		if err != nil {
-			return false, err
+			return false, fmt.Errorf("alarm ID:%s invalid minute %q: %w", alm.ID, alm.Minute, err)
 		}
 
 		d := baseMinuteDuration

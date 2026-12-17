@@ -180,5 +180,60 @@
     "base_minute_duration": "5",
     "time": "2018-07-07 12:00:00",
     "expected": "true"
+  },
+  {
+    "id": "14",
+    "minute": "0",
+    "hour": "7",
+    "day_of_month": "12",
+    "month": "7",
+    "day_of_week": "*",
+    "week_num": "*",
+    "message": "year 未設定(空)は * 扱い",
+    "base_minute_duration": "5",
+    "time": "2018-07-12 07:00:00",
+    "expected": "true"
+  },
+  {
+    "id": "15",
+    "year": "*",
+    "minute": "0",
+    "hour": "12",
+    "day_of_month": "*",
+    "month": "*",
+    "day_of_week": "*",
+    "week_num": "2",
+    "message": "Day=8 は第2週",
+    "base_minute_duration": "5",
+    "time": "2018-07-08 12:00:00",
+    "expected": "true"
+  },
+  {
+    "id": "16",
+    "year": "*",
+    "minute": "0",
+    "hour": "12",
+    "day_of_month": "*",
+    "month": "*",
+    "day_of_week": "*",
+    "week_num": "4",
+    "message": "Day=28 は第4週",
+    "base_minute_duration": "5",
+    "time": "2018-07-28 12:00:00",
+    "expected": "true"
+  },
+  {
+    "id": "17",
+    "year": "*",
+    "minute": "0",
+    "hour": "12",
+    "day_of_month": "*",
+    "month": "*",
+    "day_of_week": "*",
+    "week_num": "5",
+    "message": "Day=29 は第5週",
+    "base_minute_duration": "5",
+    "time": "2018-07-29 12:00:00",
+    "expected": "true"
   }
 ]

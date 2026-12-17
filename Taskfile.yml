@@ -70,7 +70,7 @@ tasks:
   secret:
     desc: envfileからKubernetesシークレットを作成
     cmds:
-      - cmd: kubectl delete secret nyan-secret
+      - cmd: kubectl delete secret nyan-secret -n nyan
         ignore_error: true
       - kubectl create secret generic --save-config nyan-secret -n nyan --from-env-file ./envfile
 

@@ -2,7 +2,7 @@ package table
 
 type Alarm struct {
 	ID         string `json:"id"`
-	Year       string `json:"year"`
+	Year       string `json:"year" table:"optional"` // 空なら "*" 扱い
 	Minute     string `json:"minute"`
 	Hour       string `json:"hour"`
 	DayOfMonth string `json:"day_of_month"`
