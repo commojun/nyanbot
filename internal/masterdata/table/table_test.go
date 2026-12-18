@@ -11,9 +11,9 @@ import (
 
 func TestParseTableRows_Alarm_Normal(t *testing.T) {
 	rows := [][]any{
-		{"id", "minute", "hour", "day_of_month", "month", "day_of_week", "week_num", "message", "room_key"},
-		{"1", "30", "10", "*", "*", "*", "*", "おはよう", "roomA"},
-		{"2", "0", "20", "*", "*", "*", "*", "おやすみ", "roomB"},
+		{"id", "year", "minute", "hour", "day_of_month", "month", "day_of_week", "week_num", "message", "room_key"},
+		{"1", "*", "30", "10", "*", "*", "*", "*", "おはよう", "roomA"},
+		{"2", "*", "0", "20", "*", "*", "*", "*", "おやすみ", "roomB"},
 	}
 
 	v, err := parseTableRows(reflect.TypeOf([]Alarm{}), rows)
@@ -29,6 +29,26 @@ func TestParseTableRows_Alarm_Normal(t *testing.T) {
 	}
 	if got[1].ID != "2" || got[1].Hour != "20" || got[1].Message != "おやすみ" {
 		t.Errorf("2件目が不正: %+v", got[1])
+	}
+}
+
+func TestParseTableRows_MissingOptionalColumn_OK(t *testing.T) {
+	// year は optional なので、ヘッダに無くてもロードでき、値は空文字になる
+	rows := [][]any{
+		{"id", "minute", "hour", "day_of_month", "month", "day_of_week", "week_num", "message", "room_key"},
+		{"1", "30", "10", "*", "*", "*", "*", "おはよう", "roomA"},
+	}
+
+	v, err := parseTableRows(reflect.TypeOf([]Alarm{}), rows)
+	if err != nil {
+		t.Fatalf("予期しないエラー: %v", err)
+	}
+	got := v.Elem().Interface().([]Alarm)
+	if len(got) != 1 {
+		t.Fatalf("len=%d, want 1", len(got))
+	}
+	if got[0].Year != "" || got[0].Minute != "30" || got[0].RoomKey != "roomA" {
+		t.Errorf("不正: %+v", got[0])
 	}
 }
 
@@ -54,10 +74,10 @@ func TestParseTableRows_Anniversary_Normal(t *testing.T) {
 
 func TestParseTableRows_SkipsEmptyIDRow(t *testing.T) {
 	rows := [][]any{
-		{"id", "minute", "hour", "day_of_month", "month", "day_of_week", "week_num", "message", "room_key"},
-		{"1", "0", "10", "*", "*", "*", "*", "msg1", "roomA"},
-		{"", "0", "11", "*", "*", "*", "*", "skip", "roomX"}, // 空ID
-		{"3", "0", "12", "*", "*", "*", "*", "msg3", "roomC"},
+		{"id", "year", "minute", "hour", "day_of_month", "month", "day_of_week", "week_num", "message", "room_key"},
+		{"1", "*", "0", "10", "*", "*", "*", "*", "msg1", "roomA"},
+		{"", "*", "0", "11", "*", "*", "*", "*", "skip", "roomX"}, // 空ID
+		{"3", "*", "0", "12", "*", "*", "*", "*", "msg3", "roomC"},
 	}
 
 	v, err := parseTableRows(reflect.TypeOf([]Alarm{}), rows)
@@ -75,7 +95,7 @@ func TestParseTableRows_SkipsEmptyIDRow(t *testing.T) {
 
 func TestParseTableRows_HeaderOnly_EmptySlice(t *testing.T) {
 	rows := [][]any{
-		{"id", "minute", "hour", "day_of_month", "month", "day_of_week", "week_num", "message", "room_key"},
+		{"id", "year", "minute", "hour", "day_of_month", "month", "day_of_week", "week_num", "message", "room_key"},
 	}
 
 	v, err := parseTableRows(reflect.TypeOf([]Alarm{}), rows)
@@ -91,8 +111,8 @@ func TestParseTableRows_HeaderOnly_EmptySlice(t *testing.T) {
 func TestParseTableRows_ShuffledColumnOrder(t *testing.T) {
 	// 列順が構造体定義と異なっていても、json タグで紐づくので正しくマッピングされる
 	rows := [][]any{
-		{"room_key", "message", "week_num", "day_of_week", "month", "day_of_month", "hour", "minute", "id"},
-		{"roomZ", "逆順テスト", "*", "*", "*", "*", "5", "45", "42"},
+		{"room_key", "message", "week_num", "day_of_week", "month", "day_of_month", "hour", "minute", "year", "id"},
+		{"roomZ", "逆順テスト", "*", "*", "*", "*", "5", "45", "*", "42"},
 	}
 
 	v, err := parseTableRows(reflect.TypeOf([]Alarm{}), rows)
@@ -117,8 +137,8 @@ func TestParseTableRows_EmptyRows_Error(t *testing.T) {
 
 func TestParseTableRows_MissingIDColumn_Error(t *testing.T) {
 	rows := [][]any{
-		{"minute", "hour", "day_of_month", "month", "day_of_week", "week_num", "message", "room_key"}, // id欠落
-		{"30", "10", "*", "*", "*", "*", "msg", "room"},
+		{"year", "minute", "hour", "day_of_month", "month", "day_of_week", "week_num", "message", "room_key"}, // id欠落
+		{"*", "30", "10", "*", "*", "*", "*", "msg", "room"},
 	}
 	_, err := parseTableRows(reflect.TypeOf([]Alarm{}), rows)
 	if err == nil {
@@ -129,8 +149,8 @@ func TestParseTableRows_MissingIDColumn_Error(t *testing.T) {
 func TestParseTableRows_MissingFieldColumn_Error(t *testing.T) {
 	// message 列がヘッダに存在しない → Alarm 構造体の Message フィールドに対応する列がない
 	rows := [][]any{
-		{"id", "minute", "hour", "day_of_month", "month", "day_of_week", "week_num", "room_key"},
-		{"1", "30", "10", "*", "*", "*", "*", "room"},
+		{"id", "year", "minute", "hour", "day_of_month", "month", "day_of_week", "week_num", "room_key"},
+		{"1", "*", "30", "10", "*", "*", "*", "*", "room"},
 	}
 	_, err := parseTableRows(reflect.TypeOf([]Alarm{}), rows)
 	if err == nil {
@@ -140,8 +160,8 @@ func TestParseTableRows_MissingFieldColumn_Error(t *testing.T) {
 
 func TestParseTableRows_NonStringHeader_Error(t *testing.T) {
 	rows := [][]any{
-		{"id", "minute", 123, "day_of_month", "month", "day_of_week", "week_num", "message", "room_key"},
-		{"1", "30", "10", "*", "*", "*", "*", "msg", "room"},
+		{"id", "year", "minute", 123, "day_of_month", "month", "day_of_week", "week_num", "message", "room_key"},
+		{"1", "*", "30", "10", "*", "*", "*", "*", "msg", "room"},
 	}
 	_, err := parseTableRows(reflect.TypeOf([]Alarm{}), rows)
 	if err == nil {
@@ -171,9 +191,9 @@ func TestLoadTablesFromSheet_Success(t *testing.T) {
 	fetcher := &mockFetcher{
 		data: map[string][][]any{
 			"alarm": {
-				{"id", "minute", "hour", "day_of_month", "month", "day_of_week", "week_num", "message", "room_key"},
-				{"1", "30", "10", "*", "*", "*", "*", "alarm1", "roomA"},
-				{"2", "0", "20", "*", "*", "*", "*", "alarm2", "roomB"},
+				{"id", "year", "minute", "hour", "day_of_month", "month", "day_of_week", "week_num", "message", "room_key"},
+				{"1", "*", "30", "10", "*", "*", "*", "*", "alarm1", "roomA"},
+				{"2", "*", "0", "20", "*", "*", "*", "*", "alarm2", "roomB"},
 			},
 			"anniversary": {
 				{"id", "date", "period", "name", "room_key"},
@@ -228,7 +248,7 @@ func TestLoadTablesFromSheet_EmptyButValidSheets(t *testing.T) {
 	fetcher := &mockFetcher{
 		data: map[string][][]any{
 			"alarm": {
-				{"id", "minute", "hour", "day_of_month", "month", "day_of_week", "week_num", "message", "room_key"},
+				{"id", "year", "minute", "hour", "day_of_month", "month", "day_of_week", "week_num", "message", "room_key"},
 			},
 			"anniversary": {
 				{"id", "date", "period", "name", "room_key"},

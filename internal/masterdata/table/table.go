@@ -43,6 +43,8 @@ func getTableFromSheet(ctx context.Context, s SheetFetcher, tType reflect.Type, 
 
 // parseTableRows: Google Sheets の生データ ([][]any) を構造体スライスにマッピングする純粋関数
 // tType は対象スライス型 (例: []Alarm, []Anniversary)。構造体フィールドは json タグでヘッダ列と対応づける
+// `table:"optional"` タグを持つフィールドは、ヘッダに列が無くてもエラーにせず空文字のままにする
+// (シートへの列追加より先にデプロイしても起動できるようにするため)
 func parseTableRows(tType reflect.Type, rows [][]any) (reflect.Value, error) {
 	if len(rows) == 0 {
 		return reflect.New(tType), fmt.Errorf("no rows: header missing")
@@ -73,10 +75,14 @@ func parseTableRows(tType reflect.Type, rows [][]any) (reflect.Value, error) {
 
 		objValue := reflect.New(objType)
 		for j := 0; j < objType.NumField(); j++ {
-			colName := objType.Field(j).Tag.Get("json")
+			field := objType.Field(j)
+			colName := field.Tag.Get("json")
 			cIndex, ok := headerMap[colName]
 			if !ok {
-				return reflect.Value{}, fmt.Errorf("column %q (field %q) not found in header", colName, objType.Field(j).Name)
+				if field.Tag.Get("table") == "optional" {
+					continue
+				}
+				return reflect.Value{}, fmt.Errorf("column %q (field %q) not found in header", colName, field.Name)
 			}
 			if cIndex >= len(row) {
 				// 行末が足りない場合は空文字扱い

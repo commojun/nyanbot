@@ -1,6 +1,7 @@
 package alarm
 
 import (
+	"fmt"
 	"log"
 	"strconv"
 	"time"
@@ -9,11 +10,21 @@ import (
 )
 
 func Check(alm *table.Alarm, now time.Time, baseMinuteDuration int) (bool, error) {
-	weekNum := (int(now.Day()) / 7) + 1
+	// 意図的に Day/7+1 (7日→2, 14日→3 ...) で計算している。GAS 版 (nyanbot-gas) と同じ式。
+	// 暦どおりの「第n週」ではないが、前日に判定すると「翌日が第何週か」と一致するため、
+	// 「火曜23時に、明日は第二水曜日！」のような前日通知が week_num 1つで書ける。
+	// 逆に当日通知 (「今日は第二水曜日」) は 7/14/21/28日にずれるので注意。
+	weekNum := now.Day()/7 + 1
 
-	labels := []string{"month", "week_num", "day_of_week", "day_of_month", "hour"}
-	figs := []string{alm.Month, alm.WeekNum, alm.DayOfWeek, alm.DayOfMonth, alm.Hour}
-	comparison := []int{int(now.Month()), weekNum, int(now.Weekday()), now.Day(), now.Hour()}
+	// year は後から追加した列なので、未設定(空)の既存行は "*" として扱う
+	year := alm.Year
+	if year == "" {
+		year = "*"
+	}
+
+	labels := []string{"year", "month", "week_num", "day_of_week", "day_of_month", "hour"}
+	figs := []string{year, alm.Month, alm.WeekNum, alm.DayOfWeek, alm.DayOfMonth, alm.Hour}
+	comparison := []int{now.Year(), int(now.Month()), weekNum, int(now.Weekday()), now.Day(), now.Hour()}
 
 	for i, fig := range figs {
 		if fig == "*" {
@@ -21,7 +32,7 @@ func Check(alm *table.Alarm, now time.Time, baseMinuteDuration int) (bool, error
 		}
 		fignum, err := strconv.Atoi(fig)
 		if err != nil {
-			return false, err
+			return false, fmt.Errorf("alarm ID:%s invalid %s %q: %w", alm.ID, labels[i], fig, err)
 		}
 		if fignum != comparison[i] {
 			log.Printf("[ID:%s] false because the %s %d doesn't match %d \n", alm.ID, labels[i], fignum, comparison[i])
@@ -32,7 +43,7 @@ func Check(alm *table.Alarm, now time.Time, baseMinuteDuration int) (bool, error
 	if alm.Minute != "*" {
 		fignum, err := strconv.Atoi(alm.Minute)
 		if err != nil {
-			return false, err
+			return false, fmt.Errorf("alarm ID:%s invalid minute %q: %w", alm.ID, alm.Minute, err)
 		}
 
 		d := baseMinuteDuration
