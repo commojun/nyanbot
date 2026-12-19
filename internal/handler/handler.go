@@ -7,7 +7,6 @@ import (
 	"io"
 	"log"
 	"net/http"
-	"strconv"
 	"strings"
 
 	"github.com/commojun/nyanbot/internal/config"
@@ -68,6 +67,9 @@ func (api *API) MakeHundleFunc() (string, func(http.ResponseWriter, *http.Reques
 	}
 }
 
+// maxJSONBodySize: JSON リクエストの本文の上限 (LINE の 5000 文字のメッセージが余裕で入る大きさ)
+const maxJSONBodySize = 64 * 1024
+
 func parseJSONRequest(req *http.Request, i interface{}) error {
 	// POSTでないと受け付けない
 	if req.Method != "POST" {
@@ -79,21 +81,17 @@ func parseJSONRequest(req *http.Request, i interface{}) error {
 		return fmt.Errorf("Content-Type is not JSON")
 	}
 
-	// Content-Lengthを取得
-	length, err := strconv.Atoi(req.Header.Get("Content-Length"))
+	// リクエストBodyを取得 (Content-Length ヘッダーに頼らず、上限付きで最後まで読む)
+	body, err := io.ReadAll(io.LimitReader(req.Body, maxJSONBodySize+1))
 	if err != nil {
-		return fmt.Errorf("Could not get Content-Length")
-	}
-
-	// リクエストBodyを取得
-	body := make([]byte, length)
-	length, err = req.Body.Read(body)
-	if err != nil && err != io.EOF {
 		return fmt.Errorf("Read body failed")
+	}
+	if len(body) > maxJSONBodySize {
+		return fmt.Errorf("Request body too large")
 	}
 
 	// jsonを構造体に当てはめる
-	err = json.Unmarshal(body[:length], i)
+	err = json.Unmarshal(body, i)
 	if err != nil {
 		return fmt.Errorf("JSON unmarshal failed")
 	}
