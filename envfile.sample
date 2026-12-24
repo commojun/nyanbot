@@ -12,3 +12,14 @@ NYAN_GOOGLE_PRIVATE_KEY_ID=private_key_id
 NYAN_GOOGLE_TOKEN_URL=https://oauth2.googleapis.com/token
 
 TUNNEL_TOKEN=hoge
+
+# MCP (NYAN_MCP_PUBLIC_URL を消すと /mcp は無効になる)
+NYAN_MCP_PUBLIC_URL=https://example.com/mcp
+NYAN_MCP_GOOGLE_CLIENT_ID=client_id.apps.googleusercontent.com
+NYAN_MCP_GOOGLE_CLIENT_SECRET=client_secret
+# openssl rand -hex 32 で作る。変えると全員ログインし直しになる
+NYAN_MCP_TOKEN_KEY=random_secret_32_chars_or_more
+# 無人で動くクライアント用の期限なしトークン。openssl rand -hex 32 で作る。不要なら行ごと消す
+NYAN_MCP_STATIC_TOKEN=another_random_secret_32_chars
+NYAN_MCP_ALLOWED_EMAILS=you@example.com
+NYAN_MCP_ROOMS=room_key1,room_key2

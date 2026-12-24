@@ -1,7 +1,7 @@
-// Package nyanmcp: nyan を MCP サーバー (stdio) として公開する。
+// Package nyanmcp: nyan を MCP サーバーとして公開する。
 //
-// Claude Code などの MCP クライアントから、nyan に LINE でしゃべらせるためのもの。
-// LINE の認証情報は持たず、nyanbot server の /message を叩くだけの薄いラッパにしている。
+// claude.ai や Claude Code などの MCP クライアントから、nyan に LINE でしゃべらせるためのもの。
+// nyan server の /mcp で動き、利用者は internal/mcpauth で絞る。
 package nyanmcp
 
 import (
