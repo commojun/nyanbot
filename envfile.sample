@@ -12,3 +12,9 @@ NYAN_GOOGLE_PRIVATE_KEY_ID=private_key_id
 NYAN_GOOGLE_TOKEN_URL=https://oauth2.googleapis.com/token
 
 TUNNEL_TOKEN=hoge
+
+# claude.ai のコネクタ用 (NYAN_MCP_PUBLIC_URL を消すと /mcp は無効になる)
+NYAN_MCP_PUBLIC_URL=https://example.com/mcp
+NYAN_MCP_GOOGLE_CLIENT_ID=client_id.apps.googleusercontent.com
+NYAN_MCP_ALLOWED_EMAILS=you@example.com
+NYAN_MCP_ROOMS=room_key1,room_key2

@@ -68,7 +68,7 @@ func (cmd *ServerCmd) Run() error {
 		return err
 	}
 
-	srv, err := handler.NewServer(cmd.Config)
+	srv, err := handler.NewServer(cmd.Config, version)
 	if err != nil {
 		return err
 	}
