@@ -3,11 +3,13 @@ package handler
 import (
 	"context"
 	"fmt"
+	"maps"
 	"net/http"
 
 	"github.com/commojun/nyanbot/internal/apps/nyanmcp"
 	"github.com/commojun/nyanbot/internal/config"
 	"github.com/commojun/nyanbot/internal/linebot"
+	"github.com/commojun/nyanbot/internal/mcpauth"
 )
 
 // botSender: 同じプロセスの LineBot で直接送る nyanmcp.Sender
@@ -26,7 +28,14 @@ func newMCPRoutes(cfg config.Config, version string) (map[string]http.Handler, e
 		return nil, nil
 	}
 
-	verifier, err := nyanmcp.NewGoogleVerifier(cfg.MCPGoogleClientID, cfg.MCPAllowedEmails)
+	authServer, err := mcpauth.New(mcpauth.Config{
+		Resource:           cfg.MCPPublicURL,
+		GoogleClientID:     cfg.MCPGoogleClientID,
+		GoogleClientSecret: cfg.MCPGoogleClientSecret,
+		AllowedEmails:      cfg.MCPAllowedEmails,
+		TokenKey:           cfg.MCPTokenKey,
+		StaticToken:        cfg.MCPStaticToken,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("mcp: %w", err)
 	}
@@ -38,9 +47,10 @@ func newMCPRoutes(cfg config.Config, version string) (map[string]http.Handler, e
 	if err != nil {
 		return nil, fmt.Errorf("mcp: %w", err)
 	}
-	routes, err := nyanmcp.NewHTTPRoutes(server, verifier.Verify, cfg.MCPPublicURL)
+	routes, err := nyanmcp.NewHTTPRoutes(server, authServer.Verify, cfg.MCPPublicURL, authServer.Issuer())
 	if err != nil {
 		return nil, fmt.Errorf("mcp: %w", err)
 	}
+	maps.Copy(routes, authServer.Routes())
 	return routes, nil
 }

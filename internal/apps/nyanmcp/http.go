@@ -23,7 +23,8 @@ const (
 //
 // publicURL は、クライアントに登録する URL そのもの (https://<host>/mcp)。
 // クライアントは、メタデータの resource が登録した URL と一致するかを確かめる。
-func NewHTTPRoutes(server *mcp.Server, verifier auth.TokenVerifier, publicURL string) (map[string]http.Handler, error) {
+// issuer は、トークンを発行する認可サーバー。
+func NewHTTPRoutes(server *mcp.Server, verifier auth.TokenVerifier, publicURL, issuer string) (map[string]http.Handler, error) {
 	u, err := url.Parse(publicURL)
 	if err != nil {
 		return nil, fmt.Errorf("invalid MCP public URL: %w", err)
@@ -35,8 +36,7 @@ func NewHTTPRoutes(server *mcp.Server, verifier auth.TokenVerifier, publicURL st
 
 	metadata := auth.ProtectedResourceMetadataHandler(&oauthex.ProtectedResourceMetadata{
 		Resource:               publicURL,
-		AuthorizationServers:   []string{GoogleIssuer},
-		ScopesSupported:        []string{"openid", "email"},
+		AuthorizationServers:   []string{issuer},
 		BearerMethodsSupported: []string{"header"},
 		ResourceName:           "nyan",
 	})
@@ -50,8 +50,6 @@ func NewHTTPRoutes(server *mcp.Server, verifier auth.TokenVerifier, publicURL st
 			MaxRequestBodyBytes: maxHTTPBodySize,
 		},
 	)
-	// Scopes は指定しない。Google は email を userinfo.email という別名で返すので、文字列の比較では一致しない。
-	// 必要なのは email が取れることだけで、それは verifier が確かめている。
 	protected := auth.RequireBearerToken(verifier, &auth.RequireBearerTokenOptions{
 		ResourceMetadataURL: "https://" + u.Host + metadataPath,
 	})(handler)

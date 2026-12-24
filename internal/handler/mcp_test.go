@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/commojun/nyanbot/internal/config"
@@ -8,13 +9,15 @@ import (
 
 func TestNewMCPRoutes(t *testing.T) {
 	full := config.Config{
-		ChannelAccessToken: "x",
-		MCPPublicURL:       "https://nyan.example.com/mcp",
-		MCPGoogleClientID:  "cid",
-		MCPAllowedEmails:   []string{"me@example.com"},
-		MCPRooms:           []string{"main"},
+		ChannelAccessToken:    "x",
+		MCPPublicURL:          "https://nyan.example.com/mcp",
+		MCPGoogleClientID:     "cid",
+		MCPGoogleClientSecret: "secret",
+		MCPTokenKey:           strings.Repeat("k", 32),
+		MCPAllowedEmails:      []string{"me@example.com"},
+		MCPRooms:              []string{"main"},
 	}
-	if routes, err := newMCPRoutes(full, "test"); err != nil || routes["/mcp"] == nil {
+	if routes, err := newMCPRoutes(full, "test"); err != nil || routes["/mcp"] == nil || routes["POST /oauth2/token"] == nil {
 		t.Errorf("full config: routes = %v, err = %v", routes, err)
 	}
 
@@ -24,13 +27,16 @@ func TestNewMCPRoutes(t *testing.T) {
 		t.Errorf("disabled: routes = %v, err = %v", routes, err)
 	}
 
-	noClient, noEmails, noRooms := full, full, full
+	noClient, noSecret, noKey, shortStatic, noEmails, noRooms := full, full, full, full, full, full
+	noSecret.MCPGoogleClientSecret = ""
+	noKey.MCPTokenKey = ""
+	shortStatic.MCPStaticToken = "short"
 	noClient.MCPGoogleClientID = ""
 	noEmails.MCPAllowedEmails = nil
 	noRooms.MCPRooms = nil
-	for name, cfg := range map[string]config.Config{"client ID": noClient, "emails": noEmails, "rooms": noRooms} {
+	for name, cfg := range map[string]config.Config{"client ID": noClient, "client secret": noSecret, "token key": noKey, "static token (short)": shortStatic, "emails": noEmails, "rooms": noRooms} {
 		if _, err := newMCPRoutes(cfg, "test"); err == nil {
-			t.Errorf("missing %s should be an error", name)
+			t.Errorf("invalid %s should be an error", name)
 		}
 	}
 }
