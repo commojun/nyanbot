@@ -11,8 +11,8 @@ import (
 
 func TestParseTableRows_Alarm_Normal(t *testing.T) {
 	rows := [][]any{
-		{"id", "year", "minute", "hour", "day_of_month", "month", "day_of_week", "week_num", "message", "room_key"},
-		{"1", "*", "30", "10", "*", "*", "*", "*", "おはよう", "roomA"},
+		{"id", "year", "minute", "hour", "day_of_month", "month", "day_of_week", "week_num", "message", "room_key", "days_before"},
+		{"1", "*", "30", "10", "*", "*", "*", "*", "おはよう", "roomA", "3"},
 		{"2", "*", "0", "20", "*", "*", "*", "*", "おやすみ", "roomB"},
 	}
 
@@ -30,10 +30,13 @@ func TestParseTableRows_Alarm_Normal(t *testing.T) {
 	if got[1].ID != "2" || got[1].Hour != "20" || got[1].Message != "おやすみ" {
 		t.Errorf("2件目が不正: %+v", got[1])
 	}
+	if got[0].DaysBefore != "3" || got[1].DaysBefore != "" {
+		t.Errorf("days_before が不正: %q, %q", got[0].DaysBefore, got[1].DaysBefore)
+	}
 }
 
 func TestParseTableRows_MissingOptionalColumn_OK(t *testing.T) {
-	// year は optional なので、ヘッダに無くてもロードでき、値は空文字になる
+	// year と days_before は optional なので、ヘッダに無くてもロードでき、値は空文字になる
 	rows := [][]any{
 		{"id", "minute", "hour", "day_of_month", "month", "day_of_week", "week_num", "message", "room_key"},
 		{"1", "30", "10", "*", "*", "*", "*", "おはよう", "roomA"},
@@ -47,7 +50,7 @@ func TestParseTableRows_MissingOptionalColumn_OK(t *testing.T) {
 	if len(got) != 1 {
 		t.Fatalf("len=%d, want 1", len(got))
 	}
-	if got[0].Year != "" || got[0].Minute != "30" || got[0].RoomKey != "roomA" {
+	if got[0].Year != "" || got[0].DaysBefore != "" || got[0].Minute != "30" || got[0].RoomKey != "roomA" {
 		t.Errorf("不正: %+v", got[0])
 	}
 }

@@ -10,11 +10,16 @@ import (
 )
 
 func Check(alm *table.Alarm, now time.Time, baseMinuteDuration int) (bool, error) {
-	// 意図的に Day/7+1 (7日→2, 14日→3 ...) で計算している。GAS 版 (nyanbot-gas) と同じ式。
-	// 暦どおりの「第n週」ではないが、前日に判定すると「翌日が第何週か」と一致するため、
-	// 「火曜23時に、明日は第二水曜日！」のような前日通知が week_num 1つで書ける。
-	// 逆に当日通知 (「今日は第二水曜日」) は 7/14/21/28日にずれるので注意。
-	weekNum := now.Day()/7 + 1
+	// 日付の条件は予定日、時刻の条件は通知する現在時刻で判定する。
+	eventDate := now
+	if alm.DaysBefore != "" {
+		days, err := strconv.Atoi(alm.DaysBefore)
+		if err != nil || days < 0 {
+			return false, fmt.Errorf("alarm ID:%s invalid days_before %q: expected a non-negative integer", alm.ID, alm.DaysBefore)
+		}
+		eventDate = now.AddDate(0, 0, days)
+	}
+	weekNum := (eventDate.Day()-1)/7 + 1
 
 	// year は後から追加した列なので、未設定(空)の既存行は "*" として扱う
 	year := alm.Year
@@ -24,7 +29,7 @@ func Check(alm *table.Alarm, now time.Time, baseMinuteDuration int) (bool, error
 
 	labels := []string{"year", "month", "week_num", "day_of_week", "day_of_month", "hour"}
 	figs := []string{year, alm.Month, alm.WeekNum, alm.DayOfWeek, alm.DayOfMonth, alm.Hour}
-	comparison := []int{now.Year(), int(now.Month()), weekNum, int(now.Weekday()), now.Day(), now.Hour()}
+	comparison := []int{eventDate.Year(), int(eventDate.Month()), weekNum, int(eventDate.Weekday()), eventDate.Day(), now.Hour()}
 
 	for i, fig := range figs {
 		if fig == "*" {

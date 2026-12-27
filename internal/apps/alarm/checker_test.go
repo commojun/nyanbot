@@ -3,6 +3,7 @@ package alarm
 import (
 	"encoding/json"
 	"io/ioutil"
+	"strings"
 	"testing"
 	"time"
 
@@ -55,6 +56,17 @@ func TestCheck(t *testing.T) {
 		}
 		if result != c.Expected {
 			t.Fatalf("result is %t, but expected is %t for id %s", result, c.Expected, c.ID)
+		}
+	}
+}
+
+func TestCheck_InvalidDaysBefore(t *testing.T) {
+	for _, value := range []string{"-1", "1.5", "*"} {
+		alm := wildcardAlarm("42", "msg", "room")
+		alm.DaysBefore = value
+		match, err := Check(&alm, time.Time{}, 5)
+		if match || err == nil || !strings.Contains(err.Error(), "ID:42 invalid days_before") {
+			t.Errorf("days_before=%q: match=%t, err=%v", value, match, err)
 		}
 	}
 }

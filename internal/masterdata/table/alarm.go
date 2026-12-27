@@ -9,6 +9,7 @@ type Alarm struct {
 	Month      string `json:"month"`
 	DayOfWeek  string `json:"day_of_week"`
 	WeekNum    string `json:"week_num"`
+	DaysBefore string `json:"days_before" table:"optional"` // 予定日の何日前に通知するか。空なら当日
 	Message    string `json:"message"`
 	RoomKey    string `json:"room_key"`
 }
