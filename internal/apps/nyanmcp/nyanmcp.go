@@ -1,7 +1,7 @@
-// Package nyanmcp: nyan を MCP サーバー (stdio) として公開する。
+// Package nyanmcp: nyan を MCP サーバーとして公開する。
 //
-// Claude Code などの MCP クライアントから、nyan に LINE でしゃべらせるためのもの。
-// LINE の認証情報は持たず、nyanbot server の /message を叩くだけの薄いラッパにしている。
+// claude.ai や Claude Code などの MCP クライアントから、nyan に LINE でしゃべらせるためのもの。
+// nyan server の /mcp で動き、利用者は internal/mcpauth で絞る。
 package nyanmcp
 
 import (
@@ -47,12 +47,21 @@ func NewServer(sender Sender, rooms []string, version string) (*mcp.Server, erro
 	schema.Properties["room"].Enum = roomEnum
 
 	server := mcp.NewServer(&mcp.Implementation{Name: "nyan", Version: version}, nil)
+	server.AddReceivingMiddleware(logToolCalls)
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "say",
 		Description: "nyan (LINE ボット) として、指定したルームにテキストを送る。" +
 			"作業の完了や、相手に知らせたいことがある時に使う。" +
 			"LINE の Push 通知になり、送れる数に月ごとの上限があるので、必要な時だけ短く送ること。",
 		InputSchema: schema,
+		// クライアントが、確認なしで呼んでよいツールかを決める手がかりになる
+		Annotations: &mcp.ToolAnnotations{
+			Title:           "LINE にメッセージを送る",
+			ReadOnlyHint:    false,
+			DestructiveHint: new(false),
+			IdempotentHint:  false, // 呼ぶたびに通知が飛ぶ
+			OpenWorldHint:   new(true),
+		},
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, args sayArgs) (*mcp.CallToolResult, any, error) {
 		if !slices.Contains(rooms, args.Room) {
 			return nil, nil, fmt.Errorf("room %q is not allowed (allowed: %s)", args.Room, strings.Join(rooms, ", "))

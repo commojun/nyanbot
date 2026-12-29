@@ -5,6 +5,7 @@ go 1.26
 require (
 	github.com/Songmu/retry v0.1.0
 	github.com/alecthomas/kong v1.15.0
+	github.com/coreos/go-oidc/v3 v3.20.0
 	github.com/google/jsonschema-go v0.4.3
 	github.com/greymd/ojichat v0.2.1-0.20200220224333-1041dbc4f872
 	github.com/line/line-bot-sdk-go/v8 v8.20.0
@@ -19,6 +20,7 @@ require (
 	cloud.google.com/go/compute/metadata v0.9.0 // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
 	github.com/felixge/httpsnoop v1.0.4 // indirect
+	github.com/go-jose/go-jose/v4 v4.1.4 // indirect
 	github.com/go-logr/logr v1.4.3 // indirect
 	github.com/go-logr/stdr v1.2.2 // indirect
 	github.com/google/s2a-go v0.1.9 // indirect

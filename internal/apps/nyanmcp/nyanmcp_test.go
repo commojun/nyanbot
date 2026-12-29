@@ -4,9 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"io"
-	"net/http"
-	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -153,37 +150,5 @@ func TestSay_SenderError(t *testing.T) {
 	res := callSay(t, cs, "main", "hi")
 	if !res.IsError || !strings.Contains(resultText(res), "boom") {
 		t.Errorf("送信失敗がエラー結果として返るべき: %+v", resultText(res))
-	}
-}
-
-func TestMessageAPISender(t *testing.T) {
-	var got map[string]string
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost || r.Header.Get("Content-Type") != "application/json" {
-			w.WriteHeader(http.StatusBadRequest)
-			return
-		}
-		b, _ := io.ReadAll(r.Body)
-		json.Unmarshal(b, &got)
-		if got["token"] != "secret" {
-			w.WriteHeader(http.StatusUnauthorized)
-			io.WriteString(w, "token mismatch")
-			return
-		}
-		w.WriteHeader(http.StatusOK)
-	}))
-	defer srv.Close()
-
-	ctx := context.Background()
-	if err := NewMessageAPISender(srv.URL, "secret").Send(ctx, "main", "hello"); err != nil {
-		t.Fatalf("Send: %v", err)
-	}
-	if got["room_key"] != "main" || got["message"] != "hello" {
-		t.Errorf("body = %+v", got)
-	}
-
-	err := NewMessageAPISender(srv.URL, "wrong").Send(ctx, "main", "hello")
-	if err == nil || !strings.Contains(err.Error(), "401") {
-		t.Errorf("401 がエラーとして返るべき: %v", err)
 	}
 }

@@ -13,15 +13,25 @@ import (
 
 type Server struct {
 	APIs []API
-	Port int
+	// Routes: API 型に収まらないハンドラー (パス → ハンドラー)
+	Routes map[string]http.Handler
+	Port   int
 }
 
-func NewServer(cfg config.Config) (*Server, error) {
+func NewServer(cfg config.Config, version string) (*Server, error) {
 	apis, err := newAPIs(cfg)
+	if err != nil {
+		return nil, err
+	}
+	routes, err := newMCPRoutes(cfg, version)
+	if err != nil {
+		return nil, err
+	}
 	return &Server{
-		APIs: apis,
-		Port: cfg.ServerPort,
-	}, err
+		APIs:   apis,
+		Routes: routes,
+		Port:   cfg.ServerPort,
+	}, nil
 }
 
 func (server *Server) Start(ctx context.Context) error {
@@ -30,6 +40,10 @@ func (server *Server) Start(ctx context.Context) error {
 		newApi := api
 		mux.HandleFunc(newApi.MakeHundleFunc())
 		log.Printf("Registered API: %s", api.Name)
+	}
+	for path, h := range server.Routes {
+		mux.Handle(path, h)
+		log.Printf("Registered route: %s", path)
 	}
 
 	port := strconv.Itoa(server.Port)
