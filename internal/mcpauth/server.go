@@ -48,7 +48,7 @@ const (
 	maxLoginAge = 180 * 24 * time.Hour
 
 	// browserCookie: 認可を始めたブラウザと、Google から戻ってきたブラウザが同じかを確かめる。
-	// 値は Google に対する PKCE の code_verifier を兼ねる。
+	// 値は Google に対する PKCE の code_verifier を、そのハッシュは nonce を兼ねる。
 	browserCookie = "__Host-nyan_oauth"
 
 	maxFormBytes  = 64 * 1024
@@ -122,15 +122,8 @@ func New(cfg Config) (*Server, error) {
 		sealer:   sealer,
 		static:   cfg.StaticToken,
 		clients:  newClientStore(ClaudeClientID),
-		google: &googleLogin{
-			clientID:     cfg.GoogleClientID,
-			clientSecret: cfg.GoogleClientSecret,
-			redirectURI:  issuer + callbackPath,
-			authURL:      googleAuthURL,
-			tokenURL:     googleTokenURL,
-			http:         &http.Client{Timeout: 8 * time.Second},
-			now:          time.Now,
-		},
+		google: newGoogleLogin(cfg.GoogleClientID, cfg.GoogleClientSecret, issuer+callbackPath,
+			defaultGoogleEndpoints, time.Now),
 		now:       time.Now,
 		usedCodes: map[string]time.Time{},
 	}, nil
@@ -238,7 +231,8 @@ func (s *Server) handleAuthorize(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleConsent(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, maxFormBytes)
 	c, err := s.sealer.open(kindConsent, r.PostFormValue("request"))
-	if err != nil || browserValue(r, c) == "" {
+	browser := browserValue(r, c)
+	if err != nil || browser == "" {
 		s.errorPage(w, http.StatusBadRequest, "期限が切れたか、別のブラウザで開かれました。最初からやり直してください。")
 		return
 	}
@@ -252,7 +246,7 @@ func (s *Server) handleConsent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	noStore(w)
-	http.Redirect(w, r, s.google.loginURL(state, c.BrowserHash), http.StatusSeeOther)
+	http.Redirect(w, r, s.google.loginURL(state, c.BrowserHash, browser), http.StatusSeeOther)
 }
 
 // handleCallback: Google から戻ってきた人を確かめて、認可コードを発行する
@@ -272,7 +266,7 @@ func (s *Server) handleCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user, err := s.google.exchange(r.Context(), q.Get("code"), browser)
+	user, err := s.google.exchange(r.Context(), q.Get("code"), c.BrowserHash, browser)
 	if err != nil {
 		log.Printf("[mcpauth] google login failed: %s", err)
 		s.redirectError(w, r, c.RedirectURI, c.State, "server_error")

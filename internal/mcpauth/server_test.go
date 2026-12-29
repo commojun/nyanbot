@@ -1,10 +1,15 @@
 package mcpauth
 
 import (
+	"crypto"
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -29,6 +34,8 @@ type testEnv struct {
 	clientID string
 	// Google が返す ID トークンの中身
 	idClaims map[string]any
+	// ID トークンの署名に使う鍵。公開鍵は最初の鍵のものを配る
+	signKey *rsa.PrivateKey
 	// Google に届いた code_verifier
 	googleVerifier string
 	now            time.Time
@@ -49,15 +56,28 @@ func newTestEnv(t *testing.T) *testEnv {
 	t.Cleanup(clientSrv.Close)
 	e.clientID = clientSrv.URL
 
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.signKey = key
 	google := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Path == "/certs" {
+			fmt.Fprintf(w, `{"keys":[{"kty":"RSA","alg":"RS256","use":"sig","kid":"k","n":%q,"e":"AQAB"}]}`,
+				base64.RawURLEncoding.EncodeToString(key.N.Bytes()))
+			return
+		}
 		if r.PostFormValue("client_secret") != "secret" || r.PostFormValue("code") != "gcode" {
 			w.WriteHeader(http.StatusBadRequest)
 			io.WriteString(w, `{"error":"invalid_grant"}`)
 			return
 		}
 		e.googleVerifier = r.PostFormValue("code_verifier")
-		payload, _ := json.Marshal(e.idClaims)
-		fmt.Fprintf(w, `{"id_token":"h.%s.s"}`, base64.RawURLEncoding.EncodeToString(payload))
+		// 本物と同じく、ログインごとの nonce を入れる (idClaims に nonce があれば、そちらで上書きする)
+		claims := map[string]any{"nonce": s256(e.googleVerifier)}
+		maps.Copy(claims, e.idClaims)
+		fmt.Fprintf(w, `{"access_token":"unused","token_type":"Bearer","id_token":%q}`, signIDToken(t, e.signKey, claims))
 	}))
 	t.Cleanup(google.Close)
 
@@ -70,14 +90,32 @@ func newTestEnv(t *testing.T) *testEnv {
 	}
 	clock := func() time.Time { return e.now }
 	srv.clients = newClientStore(e.clientID)
-	srv.google.tokenURL = google.URL
-	srv.now, srv.sealer.now, srv.google.now = clock, clock, clock
+	srv.google = newGoogleLogin("cid", "secret", srv.Issuer()+callbackPath, googleEndpoints{
+		authURL: defaultGoogleEndpoints.authURL, tokenURL: google.URL + "/token", jwksURL: google.URL + "/certs",
+	}, clock)
+	srv.now, srv.sealer.now = clock, clock
 	e.srv = srv
 	e.mux = http.NewServeMux()
 	for p, h := range srv.Routes() {
 		e.mux.Handle(p, h)
 	}
 	return e
+}
+
+func signIDToken(t *testing.T, key *rsa.PrivateKey, claims map[string]any) string {
+	t.Helper()
+	payload, err := json.Marshal(claims)
+	if err != nil {
+		t.Fatal(err)
+	}
+	enc := base64.RawURLEncoding
+	signed := enc.EncodeToString([]byte(`{"alg":"RS256","kid":"k"}`)) + "." + enc.EncodeToString(payload)
+	sum := sha256.Sum256([]byte(signed))
+	sig, err := rsa.SignPKCS1v15(rand.Reader, key, crypto.SHA256, sum[:])
+	if err != nil {
+		t.Fatal(err)
+	}
+	return signed + "." + enc.EncodeToString(sig)
 }
 
 func (e *testEnv) do(req *http.Request) *http.Response {
@@ -128,7 +166,7 @@ func (e *testEnv) toGoogle() (state string, cookie *http.Cookie) {
 	}
 	cookie = res.Cookies()[0]
 	u := location(e.t, e.post(consentPath, url.Values{"request": {string(m[1])}, "action": {"allow"}}, cookie))
-	if u.Host != "accounts.google.com" || u.Query().Get("code_challenge") != s256(cookie.Value) {
+	if u.Host != "accounts.google.com" || u.Query().Get("code_challenge") != s256(cookie.Value) || u.Query().Get("nonce") == "" {
 		e.t.Fatalf("google URL = %s", u)
 	}
 	return u.Query().Get("state"), cookie
@@ -301,6 +339,7 @@ func TestCallback_Rejects(t *testing.T) {
 		}
 	}
 	for name, change := range map[string]map[string]any{
+		"nonce 不一致":    {"nonce": "other"},
 		"許可外のアカウント":    {"email": "you@example.com"},
 		"未確認のメール":      {"email_verified": false},
 		"他クライアント向け":    {"aud": "other"},
@@ -318,6 +357,19 @@ func TestCallback_Rejects(t *testing.T) {
 				t.Errorf("redirect query = %v", q)
 			}
 		})
+	}
+}
+
+func TestCallback_RejectsForgedSignature(t *testing.T) {
+	e := newTestEnv(t)
+	other, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.signKey = other
+	state, cookie := e.toGoogle()
+	if q := location(t, e.callback(state, cookie)).Query(); q.Get("code") != "" || q.Get("error") == "" {
+		t.Errorf("redirect query = %v", q)
 	}
 }
 

@@ -47,12 +47,21 @@ func NewServer(sender Sender, rooms []string, version string) (*mcp.Server, erro
 	schema.Properties["room"].Enum = roomEnum
 
 	server := mcp.NewServer(&mcp.Implementation{Name: "nyan", Version: version}, nil)
+	server.AddReceivingMiddleware(logToolCalls)
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "say",
 		Description: "nyan (LINE ボット) として、指定したルームにテキストを送る。" +
 			"作業の完了や、相手に知らせたいことがある時に使う。" +
 			"LINE の Push 通知になり、送れる数に月ごとの上限があるので、必要な時だけ短く送ること。",
 		InputSchema: schema,
+		// クライアントが、確認なしで呼んでよいツールかを決める手がかりになる
+		Annotations: &mcp.ToolAnnotations{
+			Title:           "LINE にメッセージを送る",
+			ReadOnlyHint:    false,
+			DestructiveHint: new(false),
+			IdempotentHint:  false, // 呼ぶたびに通知が飛ぶ
+			OpenWorldHint:   new(true),
+		},
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, args sayArgs) (*mcp.CallToolResult, any, error) {
 		if !slices.Contains(rooms, args.Room) {
 			return nil, nil, fmt.Errorf("room %q is not allowed (allowed: %s)", args.Room, strings.Join(rooms, ", "))
